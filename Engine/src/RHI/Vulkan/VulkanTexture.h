@@ -54,7 +54,7 @@ protected:
 			region.imageExtent = {
 				getWidth(i),
 				getHeight(i),
-				1
+				getDepth(i)
 			};
 			offset += get_image_size(i);
 		}
@@ -113,7 +113,7 @@ protected:
 
 	VkDeviceSize get_image_size(uint32_t mip) const
 	{
-		VkDeviceSize image_size = getFormatSliceSize(description.format, getWidth(mip), getHeight(mip));
+		VkDeviceSize image_size = (VkDeviceSize)getFormatSliceSize(description.format, getWidth(mip), getHeight(mip)) * getDepth(mip);
 
 		if (isCube())
 			image_size *= 6;

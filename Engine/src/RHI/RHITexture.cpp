@@ -9,8 +9,10 @@ static const uint32_t TEXTURE_RUNTIME_VERSION = 1;
 static TextureDescription image_to_texture_description(const Image &image, Format format)
 {
 	TextureDescription description{};
+	description.dimension = image.getDepth() > 1 ? TextureDimension::TEXTURE_3D : TextureDimension::TEXTURE_2D;
 	description.width = image.getWidth();
 	description.height = image.getHeight();
+	description.depth = image.getDepth();
 	description.mip_levels = image.getMipLevels();
 	description.format = format == Format::UNDEFINED || isCompressedFormat(image.getFormat()) ? image.getFormat() : format;
 	return description;
@@ -93,7 +95,7 @@ static void cook_texture(const AssetMetadata &metadata, const std::filesystem::p
 	// Mips
 	uint32_t max_size = settings.max_size > 0 ? settings.max_size : UINT32_MAX;
 	bool is_too_large = std::max(image.getWidth(), image.getHeight()) > max_size;
-	if ((settings.generate_mipmaps || is_too_large) && image.getMipLevels() == 1 && !image.isCompressed())
+	if ((settings.generate_mipmaps || is_too_large) && image.getMipLevels() == 1 && image.getDepth() == 1 && !image.isCompressed())
 		image.createMipmaps(srgb);
 
 	// Remove first mips for max_size

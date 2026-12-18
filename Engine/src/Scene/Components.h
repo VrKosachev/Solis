@@ -1,6 +1,7 @@
 #pragma once
 #include <entt/entt.hpp>
 #include "Core/Core.h"
+#include "Core/Variables.h"
 #include "Rendering/Mesh.h"
 #include <glm/gtx/quaternion.hpp>
 #include "Utils/Math.h"
@@ -314,6 +315,15 @@ REFLECT_BEGIN(CameraComponent)
 	REFLECT_FIELD(fov).range(10.0f, 120.0f).format("%.1f deg"),
 REFLECT_END()
 
+enum class LocalVolumetricNoise
+{
+	NONE,
+	GLOBAL,
+	CUSTOM,
+};
+
+inline const char *const local_volumetric_noise_items[] = {"None", "Global", "Custom"};
+
 struct LocalVolumetricComponent
 {
 	float density = 0.1f;
@@ -321,14 +331,18 @@ struct LocalVolumetricComponent
 	float anisotropy = 0.5f;
 	glm::vec3 emission = glm::vec3(0.0f);
 	float falloff = 0.2f;
+	LocalVolumetricNoise noise_mode = LocalVolumetricNoise::NONE;
+	VolumetricNoiseSettings noise;
 };
 
 REFLECT_BEGIN(LocalVolumetricComponent)
-	REFLECT_FIELD(density).range(0.0f, 2.0f).logarithmic().format("%.4f"),
+	REFLECT_FIELD(density).range(0.0f, 10.0f).logarithmic().format("%.4f"),
 	REFLECT_FIELD(albedo).color(),
 	REFLECT_FIELD(anisotropy).range(0.0f, 0.95f),
 	REFLECT_FIELD(emission),
 	REFLECT_FIELD(falloff).range(0.0f, 1.0f),
+	REFLECT_FIELD(noise_mode).items(local_volumetric_noise_items),
+	REFLECT_FIELD(noise).VISIBLE_IF(owner.noise_mode == LocalVolumetricNoise::CUSTOM),
 REFLECT_END()
 
 

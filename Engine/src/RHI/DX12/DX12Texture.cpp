@@ -118,7 +118,7 @@ void DX12Texture::create_resource(const void *initial_data)
 		subresources_data[i].RowPitch = row_pitch; // Bytes per row
 		subresources_data[i].SlicePitch = cur_size; // Bytes per face
 		
-		current_offset += cur_size;
+		current_offset += cur_size * getDepth(cur_mip);
 	}
 
 

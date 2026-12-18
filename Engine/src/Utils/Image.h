@@ -12,6 +12,7 @@ public:
 
 	uint32_t getWidth(int mip = 0) const { return std::max(width >> mip, 1u); }
 	uint32_t getHeight(int mip = 0) const { return std::max(height >> mip, 1u); }
+	uint32_t getDepth(int mip = 0) const { return std::max(depth >> mip, 1u); }
 	uint32_t getMipLevels() const { return mip_levels; }
 	Format getFormat() const { return format; }
 	bool isCompressed() const { return isCompressedFormat(format); }
@@ -22,7 +23,7 @@ public:
 
 	uint64_t getImageSize(uint32_t mip) const
 	{
-		return getFormatSliceSize(format, getWidth(mip), getHeight(mip));
+		return (uint64_t)getFormatSliceSize(format, getWidth(mip), getHeight(mip)) * getDepth(mip);
 	}
 
 	uint64_t getImageSize() const
@@ -49,6 +50,7 @@ private:
 
 	uint32_t width;
 	uint32_t height;
+	uint32_t depth = 1;
 	uint32_t mip_levels;
 
 	Format format = Format::UNDEFINED;

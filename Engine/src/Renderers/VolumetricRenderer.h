@@ -7,9 +7,14 @@ struct LocalVolumetricGPU
 	glm::mat4 iworld_transform;
 	glm::vec4 albedo;
 	glm::vec4 emission;
+	glm::vec4 noise_speed;
 	float density;
 	float anisotropy;
 	float falloff;
+	float noise_size;
+	float noise_min;
+	float noise_max;
+	uint32_t noise_tex_id;
 	uint32_t pad;
 };
 

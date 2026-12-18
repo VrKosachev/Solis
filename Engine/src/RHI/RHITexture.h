@@ -36,6 +36,7 @@ public:
 	glm::ivec2 getSize(int mip = 0) const { return glm::ivec2(getWidth(mip), getHeight(mip)); }
 	uint32_t getWidth(int mip = 0) const { return std::max(description.width >> mip, 1u); }
 	uint32_t getHeight(int mip = 0) const { return std::max(description.height >> mip, 1u); }
+	uint32_t getDepth(int mip = 0) const { return std::max(description.depth >> mip, 1u); }
 	uint32_t getMipLevels() const { return description.mip_levels; }
 	uint32_t getArrayLayers() const { return description.array_layers; }
 	Format getFormat() const { return description.format; }

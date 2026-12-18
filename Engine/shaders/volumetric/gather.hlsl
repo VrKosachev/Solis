@@ -103,9 +103,14 @@ struct LocalVolumetric
 	float4x4 iworld_transform;
 	float4 albedo;
 	float4 emission;
+	float4 noise_speed;
 	float density;
 	float anisotropy;
 	float falloff;
+	float noise_size;
+	float noise_min;
+	float noise_max;
+	uint noise_tex_id;
 	uint pad;
 };
 
@@ -129,6 +134,38 @@ void addMedium(inout Medium medium, float3 scattering, float3 extinction, float 
 	medium.anisotropy_weight += weight;
 }
 
+static const float NOISE_DETAIL_SCALE = 2.3;
+static const float NOISE_DETAIL_SPEED = 1.5;
+static const float NOISE_DETAIL_STRENGTH = 0.5;
+
+static const float NOISE_FADE_START = 4.0;
+static const float NOISE_FADE_END = 12.0;
+
+float getNoise(float3 position, uint tex_id, float3 speed, float size, float min_value, float max_value)
+{
+	if (tex_id == 0)
+		return 1.0;
+
+	float fade = saturate((length(position - camera_position.xyz) / size - NOISE_FADE_START) / (NOISE_FADE_END - NOISE_FADE_START));
+
+	// Average density of this noise, when faded use it
+	float center = (min_value + max_value) * 0.5;
+	float mean = smoothstep(center - 0.45, center + 0.45, 0.5);
+	if (fade >= 1.0)
+		return mean;
+
+	Texture3D<float> noise_texture = ResourceDescriptorHeap[NonUniformResourceIndex(tex_id)];
+	float3 uvw = (position - speed * time) / size;
+	float noise = noise_texture.SampleLevel(linear_wrap_sampler, uvw, 0);
+
+	// Smaller (detail) noise for pretty pattern with different speed and size
+	float3 detail_uvw = (position - speed * NOISE_DETAIL_SPEED * time) / size * NOISE_DETAIL_SCALE;
+	float detail = noise_texture.SampleLevel(linear_wrap_sampler, detail_uvw, 0);
+	noise += (detail - 0.5) * NOISE_DETAIL_STRENGTH;
+
+	return lerp(smoothstep(min_value, max_value, noise), mean, fade);
+}
+
 Medium getMedium(float3 position)
 {
 	Medium medium = (Medium)0;
@@ -138,6 +175,7 @@ Medium getMedium(float3 position)
 
 	// Height fog
 	float height_fog = height_fog_density * exp(-height_fog_falloff * (max(position.y - height_fog_base_height, 0.0)));
+	height_fog *= getNoise(position, noise_tex_id, noise_speed, noise_size, noise_min, noise_max);
 	addMedium(medium, height_fog * height_fog_albedo, height_fog, height_fog_anisotropy);
 
 	// Local volumes
@@ -147,10 +185,14 @@ Medium getMedium(float3 position)
 		float3 local = mul(volume.iworld_transform, float4(position, 1.0)).xyz;
 
 		float3 edge_fade = saturate((0.5 - abs(local)) / max(0.5 * volume.falloff, 1e-4));
-		float edge_weight = edge_fade.x * edge_fade.y * edge_fade.z;
-		float density = volume.density * edge_weight;
+		float volume_weight = edge_fade.x * edge_fade.y * edge_fade.z;
+		if (volume_weight == 0.0)
+			continue;
+		volume_weight *= getNoise(position, volume.noise_tex_id, volume.noise_speed.xyz, volume.noise_size, volume.noise_min, volume.noise_max);
+
+		float density = volume.density * volume_weight;
 		addMedium(medium, density * volume.albedo.rgb, density, volume.anisotropy);
-		medium.emission += volume.emission.rgb * edge_weight;
+		medium.emission += volume.emission.rgb * volume_weight;
 	}
 
 	medium.anisotropy = medium.anisotropy_weight > 0.0 ? medium.anisotropy / medium.anisotropy_weight : height_fog_anisotropy;

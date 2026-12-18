@@ -8,7 +8,7 @@ class RHIPipeline;
 class RHICommandList
 {
 public:
-	static constexpr int MAX_TIMERS = 256;
+	static constexpr int MAX_TIMERS = 1024;
 
 	virtual ~RHICommandList();
 

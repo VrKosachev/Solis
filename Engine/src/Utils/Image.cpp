@@ -146,6 +146,7 @@ void Image::removeMips(uint32_t first_mip, uint32_t count)
 	{
 		width = getWidth(count);
 		height = getHeight(count);
+		depth = getDepth(count);
 	}
 	mip_levels -= count;
 }
@@ -175,30 +176,33 @@ void Image::convert(Format new_format)
 		size_t src_offset = 0;
 		for (int mip = 0; mip < mip_levels; mip++)
 		{
-			size_t dst_offset = converted_data.size();
-			uint32_t dst_size = getFormatSliceSize(new_format, getWidth(mip), getHeight(mip));
-			converted_data.resize(dst_offset + dst_size);
+			for (int slice = 0; slice < getDepth(mip); slice++)
+			{
+				size_t dst_offset = converted_data.size();
+				uint32_t dst_size = getFormatSliceSize(new_format, getWidth(mip), getHeight(mip));
+				converted_data.resize(dst_offset + dst_size);
 
-			CMP_Texture src{};
-			src.dwSize = sizeof(src);
-			src.dwWidth = getWidth(mip);
-			src.dwHeight = getHeight(mip);
-			src.dwPitch = getFormatRowSize(format, getWidth(mip));
-			src.format = src_cmp_format;
-			src.dwDataSize = getFormatSliceSize(format, getWidth(mip), getHeight(mip));
-			src.pData = data.data() + src_offset;
+				CMP_Texture src{};
+				src.dwSize = sizeof(src);
+				src.dwWidth = getWidth(mip);
+				src.dwHeight = getHeight(mip);
+				src.dwPitch = getFormatRowSize(format, getWidth(mip));
+				src.format = src_cmp_format;
+				src.dwDataSize = getFormatSliceSize(format, getWidth(mip), getHeight(mip));
+				src.pData = data.data() + src_offset;
 
-			CMP_Texture dst{};
-			dst.dwSize = sizeof(dst);
-			dst.dwWidth = getWidth(mip);
-			dst.dwHeight = getHeight(mip);
-			dst.format = dst_cmp_format;
-			dst.dwDataSize = dst_size;
-			dst.pData = converted_data.data() + dst_offset;
+				CMP_Texture dst{};
+				dst.dwSize = sizeof(dst);
+				dst.dwWidth = getWidth(mip);
+				dst.dwHeight = getHeight(mip);
+				dst.format = dst_cmp_format;
+				dst.dwDataSize = dst_size;
+				dst.pData = converted_data.data() + dst_offset;
 
-			if (CMP_ConvertTexture(&src, &dst, &options, nullptr) != CMP_OK)
-				CORE_ERROR("Converting image mip {} to {} failed", mip, getFormatInfo(new_format).name);
-			src_offset += src.dwDataSize;
+				if (CMP_ConvertTexture(&src, &dst, &options, nullptr) != CMP_OK)
+					CORE_ERROR("Converting image mip {} to {} failed", mip, getFormatInfo(new_format).name);
+				src_offset += src.dwDataSize;
+			}
 		}
 		data = eastl::move(converted_data);
 	}
@@ -230,6 +234,7 @@ void Image::load(eastl::string path)
 
 		width = header.width();
 		height = header.height();
+		depth = header.depth();
 		mip_levels = header.mip_levels();
 		file_offset = header.data_offset();
 	} else
@@ -271,7 +276,7 @@ void Image::save(const std::filesystem::path &path)
 	if (extension == ".dds")
 	{
 		dds::Header header{};
-		dds::write_header(&header, getFormatInfo(format).dxgi_format, width, height, mip_levels);
+		dds::write_header(&header, getFormatInfo(format).dxgi_format, width, height, mip_levels, 1, false, depth > 1 ? depth : 0);
 
 		FileStream stream(path.string().c_str(), std::ofstream::out | std::ofstream::binary);
 		stream.write(header);

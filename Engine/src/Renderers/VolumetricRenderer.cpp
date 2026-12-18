@@ -22,6 +22,7 @@ struct VolumetricConstants
 	uint32_t history_scattering_tex_id;
 	uint32_t history_transmittance_tex_id;
 	uint32_t sampling_noise_tex_id;
+	uint32_t noise_tex_id;
 	uint32_t sky_irradiance_tex_id;
 	uint32_t sun_light_index;
 	uint32_t local_volumetrics_buffer_id;
@@ -33,7 +34,11 @@ struct VolumetricConstants
 	float height_fog_falloff;
 	float ambient_intensity;
 	float max_distance;
+	float noise_size;
+	float noise_min;
+	float noise_max;
 	glm::vec3 height_fog_albedo;
+	glm::vec3 noise_speed;
 };
 
 VolumetricRenderer::VolumetricRenderer()
@@ -54,6 +59,16 @@ void VolumetricRenderer::addPasses(FrameGraph &fg, uint32_t sun_light_index)
 	// Only one ray per 2x2 block of reconstruct pixels ray marched per frame (so after 4 frames it would be full block). Aka interleaved
 	glm::ivec2 gather_resolution = is_full_resolution ? resolution : Math::divideRoundUp(reconstruct_resolution, 2);
 
+	VolumetricSettings &settings = GFXOPTIONS(volumetric);
+	auto get_noise_tex_id = [](VolumetricNoiseSettings &noise)
+	{
+		RHITexture *texture = noise.texture.load<RHITexture>();
+		if (!texture || texture->getDescription().dimension != TextureDimension::TEXTURE_3D)
+			return 0u;
+		return texture->getShaderResourceView()->getBindlessIndex();
+	};
+	uint32_t noise_tex_id = settings.noise_enabled ? get_noise_tex_id(settings.noise) : 0;
+
 	// Local volumetrics
 	eastl::vector<LocalVolumetricGPU> local_volumetrics;
 	for (entt::entity entity_id : Scene::getCurrentScene()->getEntitiesWith<LocalVolumetricComponent>())
@@ -70,6 +85,16 @@ void VolumetricRenderer::addPasses(FrameGraph &fg, uint32_t sun_light_index)
 		volume_gpu.density = volume.density;
 		volume_gpu.anisotropy = volume.anisotropy;
 		volume_gpu.falloff = volume.falloff;
+
+		const VolumetricNoiseSettings &noise = volume.noise_mode == LocalVolumetricNoise::CUSTOM ? volume.noise : settings.noise;
+		if (volume.noise_mode == LocalVolumetricNoise::CUSTOM)
+			volume_gpu.noise_tex_id = get_noise_tex_id(volume.noise);
+		else if (volume.noise_mode == LocalVolumetricNoise::GLOBAL)
+			volume_gpu.noise_tex_id = noise_tex_id;
+		volume_gpu.noise_size = noise.size;
+		volume_gpu.noise_min = noise.min;
+		volume_gpu.noise_max = noise.max;
+		volume_gpu.noise_speed = glm::vec4(noise.speed, 0.0f);
 		local_volumetrics.push_back(volume_gpu);
 	}
 	uint32_t local_volumetric_count = local_volumetrics.size();
@@ -160,6 +185,7 @@ void VolumetricRenderer::addPasses(FrameGraph &fg, uint32_t sun_light_index)
 		constants.ray_scattering_tex_id = resources.getReadWriteTexture(GFXRID(VolumetricRayScattering));
 		constants.ray_transmittance_tex_id = resources.getReadWriteTexture(GFXRID(VolumetricRayTransmittance));
 		constants.sampling_noise_tex_id = sampling_noise->getShaderResourceView()->getBindlessIndex();
+		constants.noise_tex_id = noise_tex_id;
 		constants.sky_irradiance_tex_id = GFXOPTIONS(sky).enabled ? resources.getReadTexture(GFXRID(IBLIrradiance)) : 0;
 		constants.sun_light_index = sun_light_index;
 		constants.local_volumetrics_buffer_id = local_volumetrics_buffer_id;
@@ -171,7 +197,11 @@ void VolumetricRenderer::addPasses(FrameGraph &fg, uint32_t sun_light_index)
 		constants.height_fog_falloff = settings.height_fog.falloff;
 		constants.ambient_intensity = settings.ambient_intensity;
 		constants.max_distance = settings.max_distance;
+		constants.noise_size = settings.noise.size;
+		constants.noise_min = settings.noise.min;
+		constants.noise_max = settings.noise.max;
 		constants.height_fog_albedo = settings.height_fog.albedo;
+		constants.noise_speed = settings.noise.speed;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 		if (ddgi)
 			DDGIRenderer::setAtlasConstants(resources);

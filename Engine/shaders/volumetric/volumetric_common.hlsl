@@ -12,6 +12,7 @@ cbuffer Constants : register(b0)
 	uint history_scattering_tex_id;
 	uint history_transmittance_tex_id;
 	uint sampling_noise_tex_id;
+	uint noise_tex_id;
 	uint sky_irradiance_tex_id;
 	uint sun_light_index;
 	uint local_volumetrics_buffer_id;
@@ -23,7 +24,11 @@ cbuffer Constants : register(b0)
 	float height_fog_falloff;
 	float ambient_intensity;
 	float max_distance;
+	float noise_size;
+	float noise_min;
+	float noise_max;
 	float3 height_fog_albedo;
+	float3 noise_speed;
 };
 
 float getRayLength(float2 uv, float depth)

@@ -268,7 +268,9 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 					mip_index = 0;
 				UI::sliderInt("Mip", &mip_index, 0, texture->getDescription().mip_levels - 1);
 
-				if (texture)
+				if (texture && texture->is3D())
+					UI::text("Size", "%u x %u x %u", texture->getWidth(mip_index), texture->getHeight(mip_index), texture->getDepth(mip_index));
+				else if (texture)
 					draw_texture_preview(texture, mip_index, -1);
 			}
 

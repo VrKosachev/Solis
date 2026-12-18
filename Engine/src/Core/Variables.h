@@ -210,10 +210,29 @@ REFLECT_BEGIN(HeightFogSettings)
 	REFLECT_FIELD(falloff).range(0.0f, 1.0f),
 REFLECT_END()
 
+struct VolumetricNoiseSettings
+{
+	AssetReference texture = AssetReference("assets/textures/noise/perlin_64.dds");
+	float size = 25.0f;
+	float min = 0.2f;
+	float max = 0.8f;
+	glm::vec3 speed = glm::vec3(0.5f, 0.0f, 0.25f);
+};
+
+REFLECT_BEGIN(VolumetricNoiseSettings)
+	REFLECT_FIELD(texture).asset<RHITexture>(),
+	REFLECT_FIELD(size).range(0.5f, 200.0f).logarithmic().format("%.1f"),
+	REFLECT_FIELD(min).range(0.0f, 1.0f),
+	REFLECT_FIELD(max).range(0.0f, 1.0f),
+	REFLECT_FIELD(speed).range(-10.0f, 10.0f),
+REFLECT_END()
+
 struct VolumetricSettings
 {
 	bool enabled = false;
 	HeightFogSettings height_fog;
+	bool noise_enabled = true;
+	VolumetricNoiseSettings noise;
 	float ambient_intensity = 1.0f;
 	float max_distance = 100.0f;
 	bool full_resolution = false;
@@ -223,6 +242,8 @@ REFLECT_BEGIN(VolumetricSettings)
 	REFLECT_CATEGORY("Volumetric"),
 	REFLECT_FIELD(enabled).label("Enable Volumetric"),
 	REFLECT_FIELD(height_fog).EDIT_IF(owner.enabled),
+	REFLECT_FIELD(noise_enabled).EDIT_IF(owner.enabled),
+	REFLECT_FIELD(noise).EDIT_IF(owner.enabled && owner.noise_enabled),
 	REFLECT_FIELD(ambient_intensity).range(0.0f, 4.0f).EDIT_IF(owner.enabled),
 	REFLECT_FIELD(max_distance).range(10.0f, 20000.0f).logarithmic().format("%.0f m").EDIT_IF(owner.enabled),
 	REFLECT_FIELD(full_resolution).notSerialized().EDIT_IF(owner.enabled),
