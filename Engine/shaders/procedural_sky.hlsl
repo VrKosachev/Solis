@@ -1,4 +1,5 @@
 #include "common.h"
+#include "shading.h"
 
 struct VertexInput {
     float3 position : POSITION;
@@ -60,11 +61,6 @@ float rayleighPhase(float cosTheta)
     return (3.0 / (16.0 * PI)) * (1.0 + pow(cosTheta, 2.0));
 }
 
-float henyeyGreensteinPhase(float cosTheta, float g)
-{
-    return (1.0 / (4.0 * PI)) * ((1.0 - pow(g, 2.0)) / pow(1.0 - 2.0 * g * cosTheta + pow(g, 2.0), 1.5));
-}
-
 float sunIntensity(float zenithAngleCos)
 {
     float cutoffAngle = PI / 1.95;
@@ -94,7 +90,7 @@ float4 PSMain(VertexOutput IN) : SV_TARGET
     float3 sunDirection = normalize(sunPosition);
     float cosTheta = dot(normalize(IN.dir), sunDirection);
     float3 betaRTheta = betaR * rayleighPhase(cosTheta * 0.5 + 0.5);
-    float3 betaMTheta = betaM * henyeyGreensteinPhase(cosTheta, mieDirectionalG);
+    float3 betaMTheta = betaM * henyeyGreenstein(cosTheta, mieDirectionalG);
     float sunE = sunIntensity(dot(sunDirection, UP));
     float3 Lin = pow(sunE * ((betaRTheta + betaMTheta) / (betaR + betaM)) * (1.0 - Fex), 1.5);
     Lin *= lerp(1.0, pow(sunE * ((betaRTheta + betaMTheta) / (betaR + betaM)) * Fex, 0.5), clamp(pow(1.0 - dot(UP, sunDirection), 5.0), 0.0, 1.0));

@@ -125,14 +125,13 @@ void RTXDIRenderer::set_context_parameters()
 
 void RTXDIRenderer::add_denoise_confidence_passes(FrameGraph &fg, const RTXDIConstants &frame_constants)
 {
-	uint32_t gradient_width = Math::divideRoundUp(Renderer::getRenderWidth(), RTXDI_GRADIENT_FACTOR);
-	uint32_t gradient_height = Math::divideRoundUp(Renderer::getRenderHeight(), RTXDI_GRADIENT_FACTOR);
+	glm::ivec2 gradient_resolution = Math::divideRoundUp(Renderer::getRenderResolution(), RTXDI_GRADIENT_FACTOR);
 
 	fg.addCallbackPass("RTXDI Gradients",
 	[&](RenderPassBuilder &builder)
 	{
-		builder.createTexture(GFXRID_ID(RTXDIGradients, 0), gradient_width, gradient_height, Format::R16G16B16A16_SFLOAT);
-		builder.createTexture(GFXRID_ID(RTXDIGradients, 1), gradient_width, gradient_height, Format::R16G16B16A16_SFLOAT);
+		builder.createTexture(GFXRID_ID(RTXDIGradients, 0), gradient_resolution.x, gradient_resolution.y, Format::R16G16B16A16_SFLOAT);
+		builder.createTexture(GFXRID_ID(RTXDIGradients, 1), gradient_resolution.x, gradient_resolution.y, Format::R16G16B16A16_SFLOAT);
 		builder.createPersistentTexture(GFXRID(RTXDIPrevLuminance), builder.getTextureDescription(GFXRID(RTXDILuminance)));
 		builder.writeUAVTexture(GFXRID_ID(RTXDIGradients, 0));
 		builder.writeBuffer(GFXRID(RTXDIReservoirs));
@@ -157,7 +156,7 @@ void RTXDIRenderer::add_denoise_confidence_passes(FrameGraph &fg, const RTXDICon
 		constants.gradients_tex_id = resources.getReadWriteTexture(GFXRID_ID(RTXDIGradients, 0));
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(gradient_width, 8), Math::divideRoundUp(gradient_height, 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(gradient_resolution, 8));
 	});
 
 	const int filter_passes = 4;
@@ -187,7 +186,7 @@ void RTXDIRenderer::add_denoise_confidence_passes(FrameGraph &fg, const RTXDICon
 			constants.pass_index = pass;
 			gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-			cmd_list->dispatch(Math::divideRoundUp(gradient_width, 8), Math::divideRoundUp(gradient_height, 8), 1);
+			cmd_list->dispatch(Math::divideRoundUp(gradient_resolution, 8));
 		});
 	}
 
@@ -236,7 +235,7 @@ void RTXDIRenderer::add_denoise_confidence_passes(FrameGraph &fg, const RTXDICon
 		constants.blend_factor = 1.0f / (settings.history_length + 1.0f);
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderWidth(), 8), Math::divideRoundUp(Renderer::getRenderHeight(), 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 	});
 
 	ConfidenceVisualize visualize = GFXOPTIONS(lighting).confidence.visualize;
@@ -289,7 +288,7 @@ void RTXDIRenderer::add_denoise_resolve_pass(FrameGraph &fg)
 		constants.specular_tex_id = resources.getReadWriteTexture(GFXRID(SpecularLight));
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderWidth(), 8), Math::divideRoundUp(Renderer::getRenderHeight(), 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 	});
 }
 
@@ -380,7 +379,7 @@ void RTXDIRenderer::addPasses(FrameGraph &fg, LightTableLayout lights_layout)
 			}
 			gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-			cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderWidth(), 8), Math::divideRoundUp(Renderer::getRenderHeight(), 8), 1);
+			cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 		});
 	};
 	add_lighting_pass("RTXDI Initial Sampling", "InitialSamplingCS");

@@ -196,7 +196,7 @@ PixelOutput PSMain(PixelInput IN, bool is_front_face : SV_IsFrontFace)
 	output.emissive = float4(emissive, 1.0);
 
 	float2 current_uv = (IN.position.xy + jitter) / render_resolution.xy;
-	float2 old_uv = (IN.old_clip_position.xy / IN.old_clip_position.w) * float2(0.5, -0.5) + 0.5;
+	float2 old_uv = getClipUV(IN.old_clip_position);
 	output.motion_vectors = old_uv - current_uv;
 	#if VISUALIZE_TRIANGLES || VISUALIZE_MESHLETS || VISUALIZE_MESHLETS_GROUPS
 		output.color = float4(colorHash(IN.meshlet_id), 1);

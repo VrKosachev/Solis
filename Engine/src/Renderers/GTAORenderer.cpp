@@ -54,6 +54,6 @@ void GTAORenderer::addPasses(FrameGraph &fg, const AmbientOcclusionGuides &guide
 		constants.resolution_scale = guides.resolution_scale;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(guides.resolution.x, 16), Math::divideRoundUp(guides.resolution.y, 16), 1);
+		cmd_list->dispatch(Math::divideRoundUp(guides.resolution, 16));
 	});
 }

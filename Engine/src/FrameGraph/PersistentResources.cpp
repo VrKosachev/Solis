@@ -31,6 +31,11 @@ bool PersistentResources::declareBuffer(GraphicsResourceName name, const BufferD
 	return !resource.buffer;
 }
 
+void PersistentResources::swapTextures(GraphicsResourceName name, GraphicsResourceName old_name)
+{
+	eastl::swap(textures[name].texture, textures[old_name].texture);
+}
+
 RHITexture *PersistentResources::getTexture(GraphicsResourceName name, const TextureDescription &desc, RHICommandList *cmd_list)
 {
 	PersistentTexture &resource = textures[name];

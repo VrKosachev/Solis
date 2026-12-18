@@ -10,6 +10,8 @@ public:
 	bool declareTexture(GraphicsResourceName name, const TextureDescription &desc);
 	bool declareBuffer(GraphicsResourceName name, const BufferDescription &desc);
 
+	void swapTextures(GraphicsResourceName name, GraphicsResourceName old_name);
+
 	RHITexture *getTexture(GraphicsResourceName name, const TextureDescription &desc, RHICommandList *cmd_list);
 	RHIBuffer *getBuffer(GraphicsResourceName name, const BufferDescription &desc, RHICommandList *cmd_list);
 

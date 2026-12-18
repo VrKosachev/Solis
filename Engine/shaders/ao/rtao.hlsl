@@ -85,7 +85,7 @@ void CSMain(uint2 pixel : SV_DispatchThreadID)
 		#else
 			// FAST noise for the 5x5 box filter
 			uint2 noise_offset = R2(i) * 128;
-			float3 dir_tangent = SampleCosineHemisphere(sampleFastNoise(sampling_noise, pixel + noise_offset, TEMPORAL));
+			float3 dir_tangent = SampleCosineHemisphere(sampleFastNoiseFloat2(sampling_noise, pixel + noise_offset, TEMPORAL));
 		#endif
 		float3 dir = TangentToWorld(dir_tangent, tangent, bitangent, normal);
 		float occluded = traceOcclusionRay(tlas, position + (normal + dir) * bias, dir);

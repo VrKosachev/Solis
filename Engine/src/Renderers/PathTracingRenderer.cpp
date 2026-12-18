@@ -47,7 +47,7 @@ void PathTracingRenderer::addPass(FrameGraph &fg, Ref<RayTracingScene> rt_scene,
 		constants.accumulation_tex_id = resources.getReadWriteTexture(GFXRID(PathTraceAccumulation));
 		gDynamicRHI->setConstantBufferData(3, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution().x, 8), Math::divideRoundUp(Renderer::getRenderResolution().y, 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 
 	});
 }

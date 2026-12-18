@@ -14,6 +14,7 @@ public:
 	bool createPersistentTexture(GraphicsResourceName name, TextureDescription desc);
 	bool createPersistentTexture(GraphicsResourceName name, uint32_t width, uint32_t height, Format format);
 	bool createPersistentBuffer(GraphicsResourceName name, size_t stride, size_t count, BufferUsage usage_flags);
+	bool createPingPongTexture(GraphicsResourceName name, GraphicsResourceName old_name, TextureDescription desc);
 
 	FrameGraphTextureId readTexture(GraphicsResourceName texture);
 	FrameGraphTextureId readDepthTexture(GraphicsResourceName texture);

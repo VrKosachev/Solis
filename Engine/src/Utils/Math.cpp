@@ -19,6 +19,11 @@ uint32_t Math::divideRoundUp(uint32_t nominator, uint32_t denominator)
 	return (nominator + denominator - 1) / denominator;
 }
 
+glm::ivec2 Math::divideRoundUp(glm::ivec2 nominator, int denominator)
+{
+	return (nominator + denominator - 1) / denominator;
+}
+
 uint64_t Math::roundUp(uint64_t size, uint64_t granularity)
 {
 	const auto divUp = (size + granularity - 1) / granularity;

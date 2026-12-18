@@ -65,16 +65,9 @@ Texel loadTexel(uint2 group_id, int2 shared_coord)
 
 float getWeight(Texel center, Texel texel)
 {
-	float weight = 1.0;
-
-	// Plane weight
-	weight *= getPlaneWeight(center.position, center.view_normal, texel.position);
-
-	// Normal weight
-	float normal_weight = saturate(dot(center.view_normal, texel.view_normal));
-	weight *= normal_weight * normal_weight;
-
-	return weight;
+	float plane_weight = getPlaneWeight(center.position, center.view_normal, texel.position, PLANE_TOLERANCE);
+	float normal_weight = getNormalWeight(center.view_normal, texel.view_normal);
+	return plane_weight * normal_weight;
 }
 
 // Separable filter using LDS

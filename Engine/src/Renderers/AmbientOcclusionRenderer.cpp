@@ -11,7 +11,7 @@ void AmbientOcclusionRenderer::addPasses(FrameGraph &fg, const Camera &camera)
 	{
 		AmbientOcclusionGuides guides;
 		guides.resolution_scale = resolution_scale;
-		guides.resolution = glm::ivec2(Math::divideRoundUp(Renderer::getRenderWidth(), resolution_scale), Math::divideRoundUp(Renderer::getRenderHeight(), resolution_scale));
+		guides.resolution = Math::divideRoundUp(Renderer::getRenderResolution(), resolution_scale);
 		guides.view_depth = GFXRID(AmbientOcclusionViewDepth);
 		guides.normal = resolution_scale != 1 ? GFXRID(AmbientOcclusionNormal) : GFXRID(GBufferNormal);
 		return guides;
@@ -23,12 +23,9 @@ void AmbientOcclusionRenderer::addPasses(FrameGraph &fg, const Camera &camera)
 
 		if (mode_settings.temporal)
 		{
-			uint64_t frame = gDynamicRHI->getFrame();
-			GraphicsResourceName history = GFXRID_ID(AmbientOcclusionHistory, (frame + 1) % 2);
-			GraphicsResourceName accumulated = GFXRID_ID(AmbientOcclusionHistory, frame % 2);
 			GraphicsResourceName output = mode_settings.spatial_filter || upsample ? GFXRID_NONE : GFXRID(AmbientOcclusion);
-			add_temporal_pass(fg, guides, input, history, accumulated, output, mode_settings.max_history_length, mode_settings.antilag, mode_settings.antilag_window);
-			input = accumulated;
+			add_temporal_pass(fg, guides, input, output, mode_settings.max_history_length, mode_settings.antilag, mode_settings.antilag_window);
+			input = GFXRID(AmbientOcclusionHistory);
 		}
 
 		if (mode_settings.spatial_filter)
@@ -133,17 +130,12 @@ void AmbientOcclusionRenderer::add_guides_pass(FrameGraph &fg, const AmbientOccl
 		constants.resolution_scale = guides.resolution_scale;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(guides.resolution.x, 16), Math::divideRoundUp(guides.resolution.y, 16), 1);
+		cmd_list->dispatch(Math::divideRoundUp(guides.resolution, 16));
 	});
 }
 
-void AmbientOcclusionRenderer::add_temporal_pass(FrameGraph &fg, const AmbientOcclusionGuides &guides, GraphicsResourceName input, GraphicsResourceName history, GraphicsResourceName accumulated, GraphicsResourceName output, int max_history_length, AmbientOcclusionAntilag antilag, float antilag_window)
+void AmbientOcclusionRenderer::add_temporal_pass(FrameGraph &fg, const AmbientOcclusionGuides &guides, GraphicsResourceName input, GraphicsResourceName output, int max_history_length, AmbientOcclusionAntilag antilag, float antilag_window)
 {
-	uint64_t frame = gDynamicRHI->getFrame();
-	bool reset_history = frame != last_temporal_frame + 1 || guides.resolution != last_temporal_resolution;
-	last_temporal_frame = frame;
-	last_temporal_resolution = guides.resolution;
-
 	bool write_output = output.isValid();
 
 	fg.addCallbackPass("Ambient Occlusion Temporal Accumulation",
@@ -154,10 +146,9 @@ void AmbientOcclusionRenderer::add_temporal_pass(FrameGraph &fg, const AmbientOc
 		history_desc.height = guides.resolution.y;
 		history_desc.format = Format::R16G16B16A16_SFLOAT;
 		history_desc.usage_flags = TextureUsage::UNORDERED_ACCESS;
-		builder.createPersistentTexture(history, history_desc);
-		builder.createPersistentTexture(accumulated, history_desc);
-		builder.writeUAVTexture(accumulated);
-		builder.readTexture(history);
+		builder.createPingPongTexture(GFXRID(AmbientOcclusionHistory), GFXRID(OldAmbientOcclusionHistory), history_desc);
+		builder.writeUAVTexture(GFXRID(AmbientOcclusionHistory));
+		builder.readTexture(GFXRID(OldAmbientOcclusionHistory));
 		builder.readTexture(input);
 		builder.readTexture(guides.view_depth);
 		builder.readTexture(GFXRID(MotionVectors));
@@ -183,25 +174,23 @@ void AmbientOcclusionRenderer::add_temporal_pass(FrameGraph &fg, const AmbientOc
 			uint32_t view_depth_tex_id;
 			uint32_t motion_vectors_tex_id;
 			uint32_t accumulated_tex_id;
-			uint32_t reset_history;
 			float max_history_length;
 			int resolution_scale;
 			uint32_t output_tex_id;
 			float antilag_window_scale;
 		} constants;
 		constants.noisy_tex_id = resources.getReadTexture(input);
-		constants.history_tex_id = resources.getReadTexture(history);
+		constants.history_tex_id = resources.getReadTexture(GFXRID(OldAmbientOcclusionHistory));
 		constants.view_depth_tex_id = resources.getReadTexture(guides.view_depth);
 		constants.motion_vectors_tex_id = resources.getReadTexture(GFXRID(MotionVectors));
-		constants.accumulated_tex_id = resources.getReadWriteTexture(accumulated);
-		constants.reset_history = reset_history;
+		constants.accumulated_tex_id = resources.getReadWriteTexture(GFXRID(AmbientOcclusionHistory));
 		constants.max_history_length = max_history_length;
 		constants.resolution_scale = guides.resolution_scale;
 		constants.output_tex_id = write_output ? resources.getReadWriteTexture(output) : 0;
 		constants.antilag_window_scale = antilag_window;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(guides.resolution.x, 8), Math::divideRoundUp(guides.resolution.y, 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(guides.resolution, 8));
 	});
 }
 
@@ -236,7 +225,7 @@ void AmbientOcclusionRenderer::add_spatial_filter_pass(FrameGraph &fg, const Amb
 		constants.resolution_scale = guides.resolution_scale;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(guides.resolution.x, 16), Math::divideRoundUp(guides.resolution.y, 16), 1);
+		cmd_list->dispatch(Math::divideRoundUp(guides.resolution, 16));
 	});
 }
 
@@ -274,6 +263,6 @@ void AmbientOcclusionRenderer::add_upsample_pass(FrameGraph &fg, const AmbientOc
 		constants.resolution_scale = guides.resolution_scale;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderWidth(), 8), Math::divideRoundUp(Renderer::getRenderHeight(), 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 	});
 }

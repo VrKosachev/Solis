@@ -10,6 +10,9 @@ cbuffer Constants : register(b1)
 	uint ray_data_buffer_id;
 	uint probes_to_update_buffer_id;
 	uint metadata_atlas_tex_id;
+#ifdef IRRADIANCE
+	uint mean_radiance_tex_id;
+#endif
 };
 
 static StructuredBuffer<uint> probes_to_update = ResourceDescriptorHeap[probes_to_update_buffer_id];
@@ -20,12 +23,64 @@ static StructuredBuffer<uint> probes_to_update = ResourceDescriptorHeap[probes_t
 
 	[[vk::image_format("rgba16f")]]
 	static RWTexture2DArray<float4> metadata_atlas = ResourceDescriptorHeap[metadata_atlas_tex_id];
+
+	[[vk::image_format("rgba32f")]]
+	static RWTexture3D<float4> mean_radiance_texture = ResourceDescriptorHeap[mean_radiance_tex_id];
 #else
 	[[vk::image_format("rg16f")]]
 	static RWTexture2DArray<float2> output_atlas = ResourceDescriptorHeap[output_atlas_tex_id];
 #endif
 
 groupshared float4 ray_data_cache[TRACE_TEXELS * TRACE_TEXELS];
+
+#ifdef IRRADIANCE
+	groupshared float4 wave_mean_radiance[NUM_TEXELS * NUM_TEXELS];
+	groupshared uint wave_back_face_count[NUM_TEXELS * NUM_TEXELS];
+
+	void writeMeanRadiance(uint group_index, uint3 mean_radiance_coord)
+	{
+		float4 mean_radiance_sum = float4(0, 0, 0, 0); // rgb: radiance * solid angle, a: solid angle
+		uint back_face_count = 0;
+		// Go through all rays in current group and sum radiances weighted by solid angle
+		for (uint ray_index = group_index; ray_index < volume.rays_per_probe; ray_index += NUM_TEXELS * NUM_TEXELS)
+		{
+			float4 ray_data = ray_data_cache[ray_index];
+			if (ray_data.a < 0)
+			{
+				back_face_count++;
+				continue;
+			}
+			mean_radiance_sum += float4(ray_data.rgb, 1.0f) * GetProbeRaySolidAngle(ray_index, volume);
+		}
+
+		mean_radiance_sum = WaveActiveSum(mean_radiance_sum);
+		back_face_count = WaveActiveSum(back_face_count);
+		if (WaveIsFirstLane())
+		{
+			uint wave_index = group_index / WaveGetLaneCount();
+			wave_mean_radiance[wave_index] = mean_radiance_sum;
+			wave_back_face_count[wave_index] = back_face_count;
+		}
+		GroupMemoryBarrierWithGroupSync();
+
+		if (group_index != 0)
+			return;
+
+		// Sum of all waves (wave 0 already there)
+		uint waves_count = divideRoundUp(NUM_TEXELS * NUM_TEXELS, WaveGetLaneCount());
+		for (uint wave = 1; wave < waves_count; wave++)
+		{
+			mean_radiance_sum += wave_mean_radiance[wave];
+			back_face_count += wave_back_face_count[wave];
+		}
+
+		// Write mean (weighted sum / weight) or zero if too much backfaces
+		if (back_face_count > volume.rays_per_probe * BACKFACE_THRESHOLD)
+			mean_radiance_texture[mean_radiance_coord] = float4(0, 0, 0, 0);
+		else
+			mean_radiance_texture[mean_radiance_coord] = float4(mean_radiance_sum.rgb / mean_radiance_sum.a, 1.0f);
+	}
+#endif
 
 struct CSInput
 {
@@ -82,6 +137,8 @@ void CSMain(CSInput input)
 	GroupMemoryBarrierWithGroupSync();
 
 	#ifdef IRRADIANCE
+		writeMeanRadiance(input.group_index, GetProbeMeanRadianceTexelCoords(volume, probe_coord, cascade_id));
+
 		// Irradiance is smooth. It is an integral over all rays around
 		float3 irradiance_average = float3(0, 0, 0);
 		float weight_sum = 0;

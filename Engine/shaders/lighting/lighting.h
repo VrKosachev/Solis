@@ -138,6 +138,14 @@ float getPointShadow(Light light, float3 position, float3 N)
 	return saturate(shadow);
 }
 
+// xy: shadow map uv, z: depth
+float3 getCascadeShadowCoord(Light light, int cascade, float3 position)
+{
+	float4 light_position = mul(light.cascade_view_projection[cascade], float4(position, 1.0));
+	light_position.xyz /= light_position.w;
+	return float3(light_position.xy * float2(0.5, -0.5) + 0.5, light_position.z);
+}
+
 #define ROTATE_POISSON
 #define SOFT_SHADOWS
 float sampleShadowCascade(Light light, int layer, float3 position, float3 N, float noise)
@@ -148,32 +156,21 @@ float sampleShadowCascade(Light light, int layer, float3 position, float3 N, flo
 	shadow_map.GetDimensions(tex_width, tex_height, tex_levels);
 
 	float3 L = normalize(light.direction.xyz);
-	float constant_bias = 0.0005;
-	float slope_bias = 0.001;
-	float bias = constant_bias + slope_bias * (1.0 - dot(N, L));
+	float NdotL = saturate(dot(N, L));
 
 	float4x4 cascade_view_projection = light.cascade_view_projection[layer];
 	float world_texel_size = 2.0 / (length(cascade_view_projection[0].xyz) * tex_width);
-	float normal_offset = 2.0 * world_texel_size * (1.0 - saturate(dot(N, L)));
+	float filter_texels = 4.0 / (1.0 + layer);
+	float normal_offset = (filter_texels + 1.0) * world_texel_size * sqrt(1.0 - NdotL * NdotL);
+	float bias = world_texel_size * length(cascade_view_projection[2].xyz);
 
-	float4 frag_pos_light_space = mul(cascade_view_projection, float4(position + N * normal_offset, 1.0));
-	float3 proj_coords = frag_pos_light_space.xyz / frag_pos_light_space.w;
+	float3 shadow_coord = getCascadeShadowCoord(light, layer, position + N * normal_offset);
 
-	float current_depth = proj_coords.z;
+	float current_depth = shadow_coord.z;
 	if (current_depth > 1.0)
 		return 1.0;
-	const float biasModifier = 0.5f;
-	if (layer == light.cascades_count - 1)
-	{
-		bias *= 1.0 / (200.0 * biasModifier);
-	} else
-	{
-		bias *= 1.0 / (light.cascade_splits[layer] * biasModifier);
-	}
 
-	float scale = 1.0f / (1.0f + layer);
-	float texel_size = 1.0f / tex_width;
-	float filter_size = texel_size * scale * 4;
+	float filter_size = filter_texels / tex_width;
 
 
 	#ifdef ROTATE_POISSON
@@ -195,12 +192,12 @@ float sampleShadowCascade(Light light, int layer, float3 position, float3 N, flo
 			#else
 				float2 offset = POISSON_SAMPLES[i] * filter_size;
 			#endif
-			float3 sample_coord = float3((proj_coords.xy * float2(0.5, -0.5) + 0.5) + offset, layer);
+			float3 sample_coord = float3(shadow_coord.xy + offset, layer);
 			shadow += shadow_map.SampleCmpLevelZero(shadow_clamp_sampler, sample_coord, current_depth - bias);
 		}
 		shadow /= 12.0f;
 	#else
-		float3 sample_coord = float3((proj_coords.xy * float2(0.5, -0.5) + 0.5), layer);
+		float3 sample_coord = float3(shadow_coord.xy, layer);
 		shadow = shadow_map.SampleCmpLevelZero(shadow_clamp_sampler, sample_coord, current_depth - bias);
 	#endif
 

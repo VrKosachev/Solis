@@ -174,7 +174,7 @@ void NRDDenoiser::add_guide_passes(FrameGraph &fg)
 		constants.motion_tex_id = resources.getReadWriteTexture(GFXRID(NRDMotion));
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderWidth(), 8), Math::divideRoundUp(Renderer::getRenderHeight(), 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 	});
 }
 

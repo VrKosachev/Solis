@@ -93,6 +93,7 @@ private:
 
 	bool createPersistentTexture(GraphicsResourceName name, const TextureDescription &desc);
 	bool createPersistentBuffer(GraphicsResourceName name, const BufferDescription &desc);
+	bool createPingPongTexture(GraphicsResourceName name, GraphicsResourceName old_name, const TextureDescription &desc);
 
 	TextureDescription getTextureDescription(GraphicsResourceName name)
 	{

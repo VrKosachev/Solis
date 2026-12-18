@@ -24,6 +24,7 @@
 #include "renderers/PathTracingRenderer.h"
 #include "renderers/PickingRenderer.h"
 #include "renderers/OutlineRenderer.h"
+#include "renderers/VolumetricRenderer.h"
 #include "ShaderStructs.h"
 #include "GpuTable.h"
 #include "FrameGraph/PersistentResources.h"
@@ -123,4 +124,5 @@ public:
 	PathTracingRenderer path_tracing_renderer;
 	PickingRenderer picking_renderer;
 	OutlineRenderer outline_renderer;
+	VolumetricRenderer volumetric_renderer;
 };

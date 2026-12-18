@@ -107,3 +107,9 @@ float GGX_PDF(float NdotH, float VdotH, float roughness)
 	float D = D_GGX(NdotH, a2);
 	return D * NdotH / (4.0 * VdotH);
 }
+
+float henyeyGreenstein(float cos_theta, float g)
+{
+	float g2 = g * g;
+	return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cos_theta, 1.5));
+}

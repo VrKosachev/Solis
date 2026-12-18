@@ -214,6 +214,10 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 			UI::drawStruct(camera, field_extensions);
 		});
 
+		drawComponent<LocalVolumetricComponent>(entity, [&](LocalVolumetricComponent &local_volumetric) {
+			UI::drawStruct(local_volumetric, field_extensions);
+		});
+
 		drawComponent<TestComponent>(entity, [&](TestComponent &test) {
 			UI::drawStruct(test, field_extensions);
 		});
@@ -308,6 +312,8 @@ bool ParametersPanel::renderImGui(EditorContext &context, DebugRenderer &debug_r
 			float length = glm::distance(position, context.editor_camera.getPosition()) * 0.15f;
 			debug_renderer.addArrow(position, position + selected.getLocalDirection(glm::vec3(0, 0, -1)) * length, length * 0.1f, glm::vec3(0, 1, 1), false);
 		}
+		if (selected.hasComponent<LocalVolumetricComponent>())
+			debug_renderer.addBox(glm::vec3(0.5f), selected.getWorldTransformMatrix(), glm::vec3(0, 1, 0));
 	}
 
 	ImGui::End();

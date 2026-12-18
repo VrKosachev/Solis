@@ -36,7 +36,7 @@ bool isVisible(int2 pixel, float depth)
 
 float getOccludedOpacity(uint2 pixel)
 {
-	return ((pixel.x >> 1) + (pixel.y >> 1)) % 2 == 0 ? 0.2 : 0.7;
+	return getCheckerboard(pixel / 2) == 0 ? 0.2 : 0.7;
 }
 
 float4 PSMain(VSInput input) : SV_Target

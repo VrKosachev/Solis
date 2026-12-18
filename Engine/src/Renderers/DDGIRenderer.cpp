@@ -80,6 +80,7 @@ void DDGIRenderer::readAtlases(RenderPassBuilder &builder)
 	builder.readTexture(GFXRID(DDGIDistance));
 	builder.readTexture(GFXRID(DDGIIrradiance));
 	builder.readTexture(GFXRID(DDGIMetadata));
+	builder.readTexture(GFXRID(DDGIMeanRadiance));
 }
 
 void DDGIRenderer::setAtlasConstants(const RenderPassResources &resources)
@@ -89,10 +90,12 @@ void DDGIRenderer::setAtlasConstants(const RenderPassResources &resources)
 		uint32_t distance_atlas_tex_id;
 		uint32_t irradiance_atlas_tex_id;
 		uint32_t metadata_atlas_tex_id;
+		uint32_t mean_radiance_tex_id;
 	} constants;
 	constants.distance_atlas_tex_id = resources.getReadTexture(GFXRID(DDGIDistance));
 	constants.irradiance_atlas_tex_id = resources.getReadTexture(GFXRID(DDGIIrradiance));
 	constants.metadata_atlas_tex_id = resources.getReadTexture(GFXRID(DDGIMetadata));
+	constants.mean_radiance_tex_id = resources.getReadTexture(GFXRID(DDGIMeanRadiance));
 	gDynamicRHI->setConstantBufferData(2, &constants, sizeof(constants));
 }
 
@@ -190,9 +193,18 @@ void DDGIRenderer::addPreparePass(FrameGraph &fg)
 		metadata_desc.format = Format::R16G16B16A16_SFLOAT;
 		metadata_desc.usage_flags = TextureUsage::UNORDERED_ACCESS;
 
+		TextureDescription mean_radiance_desc;
+		mean_radiance_desc.dimension = TextureDimension::TEXTURE_3D;
+		mean_radiance_desc.width = volume.size.x;
+		mean_radiance_desc.height = volume.size.y * cascades_count;
+		mean_radiance_desc.depth = volume.size.z;
+		mean_radiance_desc.format = Format::R32G32B32A32_SFLOAT;
+		mean_radiance_desc.usage_flags = TextureUsage::UNORDERED_ACCESS;
+
 		builder.createPersistentTexture(GFXRID(DDGIDistance), distance_desc);
 		builder.createPersistentTexture(GFXRID(DDGIIrradiance), irradiance_desc);
 		builder.createPersistentTexture(GFXRID(DDGIMetadata), metadata_desc);
+		builder.createPersistentTexture(GFXRID(DDGIMeanRadiance), mean_radiance_desc);
 
 		if (!probes_to_update.empty())
 		{
@@ -273,6 +285,7 @@ void DDGIRenderer::addUpdatePass(FrameGraph & fg)
 	{
 		builder.writeUAVTexture(GFXRID(DDGIIrradiance));
 		builder.writeUAVTexture(GFXRID(DDGIMetadata));
+		builder.writeUAVTexture(GFXRID(DDGIMeanRadiance));
 		builder.readBuffer(GFXRID(DDGIRayData));
 		builder.readBuffer(GFXRID(DDGIProbesToUpdate));
 	},
@@ -287,11 +300,13 @@ void DDGIRenderer::addUpdatePass(FrameGraph & fg)
 			uint32_t ray_data_buffer_id;
 			uint32_t probes_to_update_buffer_id;
 			uint32_t metadata_atlas_tex_id;
+			uint32_t mean_radiance_tex_id;
 		} constants;
 		constants.output_atlas_tex_id = resources.getReadWriteTexture(GFXRID(DDGIIrradiance));
 		constants.ray_data_buffer_id = resources.getReadBuffer(GFXRID(DDGIRayData));
 		constants.probes_to_update_buffer_id = resources.getReadBuffer(GFXRID(DDGIProbesToUpdate));
 		constants.metadata_atlas_tex_id = resources.getReadWriteTexture(GFXRID(DDGIMetadata));
+		constants.mean_radiance_tex_id = resources.getReadWriteTexture(GFXRID(DDGIMeanRadiance));
 		gDynamicRHI->setConstantBufferData(1, &constants, sizeof(constants));
 
 		cmd_list->dispatch(probes_to_update.size(), 1, 1);

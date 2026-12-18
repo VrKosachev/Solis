@@ -47,7 +47,7 @@ struct PSOutput
 
 PSOutput PSMain(VSOutput input)
 {
-	float2 inUV = input.outPos.xy / input.outPos.w * float2(0.5, -0.5) + 0.5;
+	float2 inUV = getClipUV(input.outPos);
 	float depth = SampleTexture(depth_tex_id, inUV).r;
 	float4 shading = SampleTexture(shading_tex_id, inUV);
 	float3 albedo = SampleTexture(albedo_tex_id, inUV).rgb;

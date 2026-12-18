@@ -26,6 +26,15 @@ bool FrameGraph::createPersistentBuffer(GraphicsResourceName name, const BufferD
 	return persistent_resources.declareBuffer(name, desc);
 }
 
+bool FrameGraph::createPingPongTexture(GraphicsResourceName name, GraphicsResourceName old_name, const TextureDescription &desc)
+{
+	if (!texture_name_to_id.contains(name))
+		persistent_resources.swapTextures(name, old_name);
+
+	createPersistentTexture(old_name, desc);
+	return createPersistentTexture(name, desc);
+}
+
 void FrameGraph::compile()
 {
 	for (auto &pass : renderpass_nodes)

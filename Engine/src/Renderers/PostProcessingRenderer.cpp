@@ -117,7 +117,7 @@ void PostProcessingRenderer::addBloomPass(FrameGraph &fg)
 
 			gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-			cmd_list->dispatch(Math::divideRoundUp(constants.output_size.x, 8), Math::divideRoundUp(constants.output_size.y, 8), 1);
+			cmd_list->dispatch(Math::divideRoundUp(constants.output_size, 8));
 			bloom->transitState(cmd_list, ResourceState::UNORDERED_ACCESS);
 		};
 

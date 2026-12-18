@@ -71,6 +71,6 @@ void RTAORenderer::addPasses(FrameGraph &fg, const Camera &camera, const Ambient
 		constants.resolution_scale = guides.resolution_scale;
 		gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(guides.resolution.x, 8), Math::divideRoundUp(guides.resolution.y, 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(guides.resolution, 8));
 	});
 }

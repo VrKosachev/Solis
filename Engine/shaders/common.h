@@ -27,6 +27,16 @@ uint divideRoundUp(uint numerator, uint denominator)
 	return (numerator + denominator - 1) / denominator;
 }
 
+float min3(float3 value)
+{
+	return min(value.x, min(value.y, value.z));
+}
+
+float max3(float3 value)
+{
+	return max(value.x, max(value.y, value.z));
+}
+
 struct TraversalItem
 {
 	uint instance_id;
@@ -550,6 +560,16 @@ void addBoundBox(float3 min, float3 max, float3 color)
 	addLine(float3(min.x, min.y, max.z), float3(min.x, max.y, max.z), color);
 }
 
+float2 getClipUV(float4 clip_position)
+{
+	return clip_position.xy / clip_position.w * float2(0.5, -0.5) + 0.5;
+}
+
+float2 getScreenUV(float4x4 projection_matrix, float3 position)
+{
+	return getClipUV(mul(projection_matrix, float4(position, 1.0)));
+}
+
 // Convert viewport coordinates to view space position
 float3 GetVSPosition(float2 uv, float hardware_depth)
 {
@@ -707,3 +727,139 @@ float3 LinearToSRGB(float3 l) {
 float4 LinearToSRGB(float4 l) {
 	return float4(LinearToSRGB(l.rgb), l.a);
 }
+
+// Weights of the texels at offsets (0, 0), (1, 0), (0, 1), (1, 1)
+float4 getBilinearWeights(float2 fraction)
+{
+	return float4(
+		(1 - fraction.x) * (1 - fraction.y), fraction.x * (1 - fraction.y),
+		(1 - fraction.x) * fraction.y, fraction.x * fraction.y
+	);
+}
+
+struct CatmullRomSamples
+{
+	float2 position[5];
+	float w[5];
+};
+
+// Reference: https://advances.realtimerendering.com/s2016/Filmic%20SMAA%20v7.pptx
+CatmullRomSamples getCatmullRomSamples(float2 position)
+{
+	float2 texel_center = floor(position - 0.5) + 0.5;
+	float2 f = position - texel_center;
+
+	float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+	float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+	float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+	float2 w3 = f * f * (-0.5 + 0.5 * f);
+	float2 w12 = w1 + w2;
+
+	float2 position0 = texel_center - 1.0;
+	float2 position3 = texel_center + 2.0;
+	float2 position12 = texel_center + w2 / w12;
+
+	CatmullRomSamples samples;
+	samples.position[0] = float2(position12.x, position0.y);
+	samples.w[0] = w12.x * w0.y;
+
+	samples.position[1] = float2(position0.x, position12.y);
+	samples.w[1] = w0.x * w12.y;
+	samples.position[2] = float2(position12.x, position12.y);
+	samples.w[2] = w12.x * w12.y;
+	samples.position[3] = float2(position3.x, position12.y);
+	samples.w[3] = w3.x * w12.y;
+
+	samples.position[4] = float2(position12.x, position3.y);
+	samples.w[4] = w12.x * w3.y;
+	return samples;
+}
+
+// FAST noise is 128x128 with flipbook on Y
+float2 sampleFastNoiseFloat2(Texture2D noise, uint2 pixel, bool temporal)
+{
+	uint2 noise_pixel = pixel & 127;
+	if (temporal)
+		noise_pixel.y += (frame & 31) * 128;
+	return noise[noise_pixel].xy;
+}
+
+float sampleFastNoiseFloat(Texture2D noise, uint2 pixel)
+{
+	return noise[pixel & 127].r;
+}
+
+// Interleaving
+
+uint getCheckerboard(uint2 pixel)
+{
+	return (pixel.x + pixel.y) % 2;
+}
+
+// Which pixel of a 2x2 block to process this frame
+uint getInterleavedIndex2x2(uint2 block)
+{
+	return (frame + getCheckerboard(block)) % 4;
+}
+
+static const int2 INTERLEAVED_OFFSETS_2X2[4] = {int2(0, 0), int2(1, 0), int2(1, 1), int2(0, 1)};
+
+int2 getInterleavedPixel2x2(uint2 block, uint index)
+{
+	return int2(block) * 2 + INTERLEAVED_OFFSETS_2X2[index];
+}
+
+// Similarity
+
+bool isSimilarDepth(float depth, float reference_depth, float tolerance)
+{
+	return abs(depth - reference_depth) < tolerance * reference_depth;
+}
+
+float getPlaneWeight(float3 position, float3 normal, float3 sample_position, float tolerance)
+{
+	float plane_distance = abs(dot(sample_position - position, normal));
+	return saturate(1.0 - plane_distance / (tolerance * length(position)));
+}
+
+float getNormalWeight(float3 normal, float3 sample_normal)
+{
+	float cos_angle = saturate(dot(normal, sample_normal));
+	return cos_angle * cos_angle;
+}
+
+// Statistics
+
+// Weighted mean and standard deviation (https://en.wikipedia.org/wiki/Standard_deviation)
+template<typename T>
+struct Moments
+{
+	T sum;
+	T squared_sum;
+	float weight_sum;
+
+	void add(T value, float weight)
+	{
+		sum += value * weight;
+		squared_sum += value * value * weight;
+		weight_sum += weight;
+	}
+
+	T getMean()
+	{
+		return sum / weight_sum;
+	}
+
+	T getStdDev()
+	{
+		T mean = getMean();
+		return sqrt(max(squared_sum / weight_sum - mean * mean, (T)0));
+	}
+
+	T clampToDeviation(T value, float deviation_scale)
+	{
+		T mean = getMean();
+		T window = deviation_scale * getStdDev();
+		return clamp(value, mean - window, mean + window);
+	}
+};

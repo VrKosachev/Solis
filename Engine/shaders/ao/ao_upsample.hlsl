@@ -50,7 +50,7 @@ void CSMain(uint2 pixel : SV_DispatchThreadID)
 		float3 sample_position = getScaledPixelViewPosition(sample_pixel, sample_view_z, resolution_scale);
 
 		// Plane weight
-		float plane_weight = getPlaneWeight(position, normal, sample_position);
+		float plane_weight = getPlaneWeight(position, normal, sample_position, PLANE_TOLERANCE);
 
 		float weight = bilinear_weights[i] * max(plane_weight, 0.001);
 

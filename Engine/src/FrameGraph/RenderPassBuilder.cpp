@@ -57,6 +57,11 @@ bool RenderPassBuilder::createPersistentBuffer(GraphicsResourceName name, size_t
 	return frameGraph.createPersistentBuffer(name, create_buffer_desc(stride, count, usage_flags));
 }
 
+bool RenderPassBuilder::createPingPongTexture(GraphicsResourceName name, GraphicsResourceName old_name, TextureDescription desc)
+{
+	return frameGraph.createPingPongTexture(name, old_name, desc);
+}
+
 FrameGraphTextureId RenderPassBuilder::readTexture(GraphicsResourceName texture)
 {
 	auto resource_id = frameGraph.texture_name_to_id[texture];

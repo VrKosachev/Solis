@@ -29,6 +29,10 @@ cbuffer UBO : register(b0)
 	uint debug_tex_srv_id;
 	uint overdraw_tex_srv_id;
 	uint motion_vectors_tex_id;
+	uint volumetric_scattering_tex_id;
+	uint volumetric_ray_coords_tex_id;
+	uint volumetric_history_tex_id;
+	uint volumetric_ray_length_tex_id;
 };
 
 void ComputePreviewSize(float2 tex_size, float screen_aspect, float scale, float max_h, out float2 size)
@@ -272,6 +276,28 @@ PSOutput PSMain(VSInput input)
 			float2 motion = SampleTexture(motion_vectors_tex_id, uv).rg;
 			value = float4(motion * 10.0f, 0.0f, 1.0f);
 		}
+		break;
+		case 19:
+			value = float4(SampleTexture(volumetric_scattering_tex_id, uv).rgb, 1.0f);
+			//value = float4(SampleTexture(volumetric_scattering_tex_id, uv).aaa / 20, 1.0f);
+			break;
+		case 20:
+		if (volumetric_ray_coords_tex_id != 0)
+		{
+			Texture2D<float2> ray_coords = ResourceDescriptorHeap[volumetric_ray_coords_tex_id];
+			uint2 size;
+			ray_coords.GetDimensions(size.x, size.y);
+			uint2 ray = uv * size;
+			value = float4(ray_coords.Load(int3(ray, 0)).xxx / 3.0f, 1.0f);
+		}
+		break;
+		case 21:
+		if (volumetric_history_tex_id != 0)
+			value = float4(SampleTexture(volumetric_history_tex_id, uv).aaa / 4.0f, 1.0f);
+		break;
+		case 22:
+		if (volumetric_ray_length_tex_id != 0)
+			value = float4(SampleTexture(volumetric_ray_length_tex_id, uv).rrr / 50.0f, 1.0f);
 		break;
 	}
 

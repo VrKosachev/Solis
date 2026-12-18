@@ -177,6 +177,7 @@ void Device::CreateLogicalDevice()
 	enabledFeatures.features.pipelineStatisticsQuery = true;
 	enabledFeatures.features.vertexPipelineStoresAndAtomics = true;
 	enabledFeatures.features.depthClamp = true;
+	enabledFeatures.features.dualSrcBlend = true;
 	enabledFeatures.features.shaderInt64 = true;
 	enabledFeatures.pNext = &features13;
 	info.pNext = &enabledFeatures;

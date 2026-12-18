@@ -34,6 +34,7 @@ public:
 	virtual void drawIndirect(RHIBuffer *args_buffer, uint32_t max_draw_count, RHIBuffer *count_buffer) = 0;
 
 	virtual void dispatch(uint32_t group_x, uint32_t group_y, uint32_t group_z) = 0;
+	void dispatch(glm::ivec2 groups) { dispatch(groups.x, groups.y, 1); }
 	virtual void dispatchIndirect(RHIBuffer *args_buffer, uint32_t dispatch_count) = 0;
 	virtual void dispatchRays(uint32_t width, uint32_t height, uint32_t depth) = 0;
 	virtual void dispatchMesh(uint32_t group_x, uint32_t group_y, uint32_t group_z) = 0;

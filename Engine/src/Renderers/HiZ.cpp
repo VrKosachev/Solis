@@ -59,7 +59,7 @@ void HiZ::build(FrameGraph &fg, GraphicsResourceName hiz_name, GraphicsResourceN
 
 			gDynamicRHI->setConstantBufferData(0, &constants, sizeof(constants));
 
-			cmd_list->dispatch(Math::divideRoundUp(hiz->getSize(mip).x, HIZ_THREADGROUP_SIZE), Math::divideRoundUp(hiz->getSize(mip).y, HIZ_THREADGROUP_SIZE), 1);
+			cmd_list->dispatch(Math::divideRoundUp(hiz->getSize(mip), HIZ_THREADGROUP_SIZE));
 			hiz->transitState(cmd_list, ResourceState::UNORDERED_ACCESS);
 		}
 	});

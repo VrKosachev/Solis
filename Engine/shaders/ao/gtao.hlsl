@@ -64,7 +64,7 @@ void CSMain(uint2 pixel : SV_DispatchThreadID)
 
 	float radius_pixels = radius * projection[1][1] * 0.5 * resolution.y / view_z;
 
-	float2 noise = sampleFastNoise(sampling_noise, pixel, TEMPORAL);
+	float2 noise = sampleFastNoiseFloat2(sampling_noise, pixel, TEMPORAL);
 
 	float visibility = 0.0;
 	[unroll]

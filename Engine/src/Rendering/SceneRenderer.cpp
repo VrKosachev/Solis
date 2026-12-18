@@ -452,6 +452,9 @@ void SceneRenderer::render_deferred(Camera *camera, FrameGraph &frame_graph)
 		// Forward
 		if (GFXOPTIONS(sky).enabled)
 			sky_renderer.addCompositePasses(frame_graph);
+
+		if (GFXOPTIONS(volumetric).enabled)
+			volumetric_renderer.addPasses(frame_graph, sun_light_index);
 	}
 
 	// Render post process (render resolution posts -> upscale -> outpu resolution posts)

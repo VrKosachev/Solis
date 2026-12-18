@@ -3,6 +3,7 @@ cbuffer DDGIAtlases : register(b2)
 	uint ddgi_distance_atlas_tex_id;
 	uint ddgi_irradiance_atlas_tex_id;
 	uint ddgi_metadata_atlas_tex_id;
+	uint ddgi_mean_radiance_tex_id;
 };
 
 #define DISTANCE_TEXELS 12
@@ -56,6 +57,12 @@ uint2 GetProbeCandidateTexelCoords(DDGIVolume volume, uint3 probe_coords)
 uint3 GetProbeTexelCoords(DDGIVolume volume, uint3 probe_coords, uint cascade, uint num_texels, uint2 texel_offset)
 {
 	return uint3(GetProbeStartTexelCoords(volume, probe_coords) * num_texels + texel_offset, cascade);
+}
+
+// Cascades along Y
+uint3 GetProbeMeanRadianceTexelCoords(DDGIVolume volume, uint3 probe_coords, uint cascade)
+{
+	return probe_coords + uint3(0, cascade * uint(volume.size.y), 0);
 }
 
 float3 GetProbeWorldBasePosition(DDGIVolume volume, uint3 probe_coords, uint cascade)
@@ -196,6 +203,13 @@ float3 GetProbeRayDirection(uint ray_index, DDGIVolume volume)
 	float2 oct_coord = GetNormalizedOctahedralCoordinates(ray_texel.xy, TRACE_TEXELS);
 	float3 texel_direction = GetOctahedralDirection(oct_coord);
 	return normalize(texel_direction);
+}
+
+// Calculated for Octahedral rays
+float GetProbeRaySolidAngle(uint ray_index, DDGIVolume volume)
+{
+	float3 ray_direction = GetProbeRayDirection(ray_index, volume);
+	return pow(abs(ray_direction.x) + abs(ray_direction.y) + abs(ray_direction.z), 3.0f);
 }
 
 uint GetProbeRayIndex(uint2 ray_texel)
@@ -398,4 +412,27 @@ float3 SampleCascadesIrradiance(float3 world_position, float3 world_normal, floa
 	if (cascade_weight < 1.0f)
 		irradiance += SampleIrradiance(world_position, world_normal, GetSurfaceBias(world_normal, view_origin, world_position, volume, cascade_index + 1), volume, cascade_index + 1) * (1.0f - cascade_weight);
 	return irradiance;
+}
+
+float4 SampleMeanRadiance(float3 world_position, DDGIVolume volume, uint cascade_id)
+{
+	DDGICascade cascade = volume.cascades[cascade_id];
+	float3 grid_position = clamp((world_position - cascade.min.xyz) / cascade.spacing.xyz, 0.0f, float3(volume.size.xyz - 1));
+	float3 texel = grid_position + 0.5f;
+	texel.y += float(cascade_id) * volume.size.y;
+	float3 uv = texel / float3(volume.size.x, volume.size.y * float(volume.cascades_count), volume.size.z);
+
+	Texture3D mean_radiance_texture = ResourceDescriptorHeap[ddgi_mean_radiance_tex_id];
+	return mean_radiance_texture.SampleLevel(linear_clamp_sampler, uv, 0);
+}
+
+float4 SampleCascadesMeanRadiance(float3 world_position, DDGIVolume volume)
+{
+	uint cascade_index;
+	float cascade_weight = GetCascadeWeight(world_position, volume, cascade_index);
+
+	float4 mean_radiance = SampleMeanRadiance(world_position, volume, cascade_index) * cascade_weight;
+	if (cascade_weight < 1.0f)
+		mean_radiance += SampleMeanRadiance(world_position, volume, cascade_index + 1) * (1.0f - cascade_weight);
+	return mean_radiance;
 }

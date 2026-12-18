@@ -314,6 +314,23 @@ REFLECT_BEGIN(CameraComponent)
 	REFLECT_FIELD(fov).range(10.0f, 120.0f).format("%.1f deg"),
 REFLECT_END()
 
+struct LocalVolumetricComponent
+{
+	float density = 0.1f;
+	glm::vec3 albedo = glm::vec3(0.95f);
+	float anisotropy = 0.5f;
+	glm::vec3 emission = glm::vec3(0.0f);
+	float falloff = 0.2f;
+};
+
+REFLECT_BEGIN(LocalVolumetricComponent)
+	REFLECT_FIELD(density).range(0.0f, 2.0f).logarithmic().format("%.4f"),
+	REFLECT_FIELD(albedo).color(),
+	REFLECT_FIELD(anisotropy).range(0.0f, 0.95f),
+	REFLECT_FIELD(emission),
+	REFLECT_FIELD(falloff).range(0.0f, 1.0f),
+REFLECT_END()
+
 
 enum class TestMode
 {
@@ -389,4 +406,4 @@ REFLECT_BEGIN(TestComponent)
 	REFLECT_FIELD(change_count).readOnly().notSerialized(),
 REFLECT_END()
 
-#define ALL_COMPONENTS TransformComponent, MeshRendererComponent, LightComponent, RigidBodyComponent, BoxColliderComponent, CameraComponent, TestComponent
+#define ALL_COMPONENTS TransformComponent, MeshRendererComponent, LightComponent, RigidBodyComponent, BoxColliderComponent, CameraComponent, LocalVolumetricComponent, TestComponent

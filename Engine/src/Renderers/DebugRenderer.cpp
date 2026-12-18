@@ -241,6 +241,14 @@ void DebugRenderer::addTextureDebugPass(FrameGraph &fg)
 		builder.readTexture(GFXRID(FinalNoPostTexture));
 		if (builder.isTextureCreated(GFXRID(RayTracedVisibility)))
 			builder.readTexture(GFXRID(RayTracedVisibility));
+		if (builder.isTextureCreated(GFXRID(VolumetricRayScattering)))
+			builder.readTexture(GFXRID(VolumetricRayScattering));
+		if (builder.isTextureCreated(GFXRID(VolumetricRayCoords)))
+			builder.readTexture(GFXRID(VolumetricRayCoords));
+		if (builder.isTextureCreated(GFXRID(VolumetricHistoryTransmittance)))
+			builder.readTexture(GFXRID(VolumetricHistoryTransmittance));
+		if (builder.isTextureCreated(GFXRID(VolumetricRayLength)))
+			builder.readTexture(GFXRID(VolumetricRayLength));
 	},
 	[=](const RenderPassResources &resources, RHICommandList *cmd_list)
 	{
@@ -265,6 +273,10 @@ void DebugRenderer::addTextureDebugPass(FrameGraph &fg)
 		ubo.ddgi_irradiance_tex_id = resources.has(GFXRID(DDGIIrradiance)) ? resources.getReadTexture(GFXRID(DDGIIrradiance)) : 0;
 		ubo.ddgi_metadata_tex_id = resources.has(GFXRID(DDGIMetadata)) ? resources.getReadTexture(GFXRID(DDGIMetadata)) : 0;
 		ubo.composite_final_tex_id = resources.getReadTexture(GFXRID(FinalNoPostTexture));
+		ubo.volumetric_scattering_tex_id = resources.has(GFXRID(VolumetricRayScattering)) ? resources.getReadTexture(GFXRID(VolumetricRayScattering)) : 0;
+		ubo.volumetric_ray_coords_tex_id = resources.has(GFXRID(VolumetricRayCoords)) ? resources.getReadTexture(GFXRID(VolumetricRayCoords)) : 0;
+		ubo.volumetric_history_tex_id = resources.has(GFXRID(VolumetricHistoryTransmittance)) ? resources.getReadTexture(GFXRID(VolumetricHistoryTransmittance)) : 0;
+		ubo.volumetric_ray_length_tex_id = resources.has(GFXRID(VolumetricRayLength)) ? resources.getReadTexture(GFXRID(VolumetricRayLength)) : 0;
 
 		if (resources.has(GFXRID(RayTracedVisibility)))
 			ubo.light_diffuse_id = resources.getReadTexture(GFXRID(RayTracedVisibility));

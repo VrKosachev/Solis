@@ -172,7 +172,7 @@ void ShadowRenderer::addRayTracedShadowPasses(FrameGraph & fg, Ref<RayTracingSce
 		constants.output_texture_id = visiblity->getUnorderedAccessView()->getBindlessIndex();
 		gDynamicRHI->setConstantBufferData(1, &constants, sizeof(constants));
 
-		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution().x, 8), Math::divideRoundUp(Renderer::getRenderResolution().y, 8), 1);
+		cmd_list->dispatch(Math::divideRoundUp(Renderer::getRenderResolution(), 8));
 
 	});
 }
