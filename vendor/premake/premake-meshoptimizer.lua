@@ -4,6 +4,7 @@ project "Meshoptimizer"
 	cppdialect "C++17"
 	staticruntime "On"
 	optimize "On"
+	runtimechecks "Off"
 
 	targetdir ("meshoptimizer/bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("meshoptimizer/bin-int/" .. outputdir .. "/%{prj.name}")

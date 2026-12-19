@@ -4,6 +4,7 @@ project "YamlCpp"
 	cppdialect "C++17"
 	staticruntime "On"
 	optimize "On"
+	runtimechecks "Off"
 
 	targetdir "bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/"
     objdir "obj/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/"

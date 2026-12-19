@@ -1,6 +1,7 @@
 project "PhysX"
 	kind "StaticLib"
 	optimize "On"
+	runtimechecks "Off"
 
 	targetdir ("physx/bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("physx/bin-int/" .. outputdir .. "/%{prj.name}")

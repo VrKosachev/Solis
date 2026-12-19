@@ -2,6 +2,7 @@ project "ImGui"
 	kind "StaticLib"
 	language "C++"
 	optimize "On"
+	runtimechecks "Off"
 
 	targetdir "bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/"
     objdir "obj/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/"
