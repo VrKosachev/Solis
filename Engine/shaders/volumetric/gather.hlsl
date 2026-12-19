@@ -64,12 +64,14 @@ static const float SUN_SHADOW_MAX_TAPS = 8.0;
 static const float SUN_SHADOW_MIN_TAPS = 2.0;
 static const float SUN_SHADOW_TAPS_FADE_START = 16.0;
 static const float SUN_SHADOW_TAPS_FADE_LENGTH = 14.0;
+static const float SUN_SHADOW_MIN_TAP_SPACING = 0.1;
 float getSunVisibility(Light sun, MarchSample march_sample)
 {
 	float toward_sun = dot(march_sample.view_dir, normalize(sun.direction.xyz)) * 0.5 + 0.5;
 	float near_taps = lerp(SUN_SHADOW_MIN_TAPS, SUN_SHADOW_MAX_TAPS, toward_sun);
 	float far_fade = saturate((march_sample.distance - SUN_SHADOW_TAPS_FADE_START) / SUN_SHADOW_TAPS_FADE_LENGTH);
 	uint tap_count = round(lerp(near_taps, 1.0, far_fade));
+	tap_count = min(tap_count, ceil(march_sample.step_length / SUN_SHADOW_MIN_TAP_SPACING));
 
 	float3 tap_step = march_sample.view_dir * march_sample.step_length / tap_count;
 	float3 first_position = camera_position.xyz + march_sample.view_dir * march_sample.step_start + tap_step * march_sample.offset;
@@ -115,6 +117,29 @@ struct LocalVolumetric
 };
 
 static StructuredBuffer<LocalVolumetric> local_volumetrics = ResourceDescriptorHeap[local_volumetrics_buffer_id];
+
+// Distances of the start of first local volume and the end of last volume
+float2 getVolumesRange(float3 view_dir)
+{
+	float2 volumes_range = float2(max_distance, 0.0);
+	for (uint i = 0; i < local_volumetric_count; i++)
+	{
+		float4x4 iworld_transform = local_volumetrics[i].iworld_transform;
+		float3 local_origin = mul(iworld_transform, float4(camera_position.xyz, 1.0)).xyz;
+		float3 local_dir = mul((float3x3)iworld_transform, view_dir);
+
+		float3 min_planes = (-0.5 - local_origin) / local_dir;
+		float3 max_planes = (0.5 - local_origin) / local_dir;
+		float enter = max(max3(min(min_planes, max_planes)), 0.0);
+		float exit = min3(max(min_planes, max_planes));
+		if (enter < exit)
+		{
+			volumes_range.x = min(volumes_range.x, enter);
+			volumes_range.y = max(volumes_range.y, exit);
+		}
+	}
+	return volumes_range;
+}
 
 struct Medium
 {
@@ -254,12 +279,29 @@ static const float MARCH_FRAME_OFFSETS[4] = {0.0, 0.5, 0.25, 0.75};
 
 float getMarchOffset(uint2 pixel)
 {
-	return frac(sampleFastNoiseFloat(sampling_noise, pixel) + MARCH_FRAME_OFFSETS[frame & 3]);
+	return frac(sampleFastNoiseFloat(sampling_noise, pixel) + MARCH_FRAME_OFFSETS[(frame + frame / 4) & 3]);
 }
 
-float getMarchStepLength(float ray_distance)
+static const float MIN_STEP_LENGTH = 0.1;
+static const float REFINED_STEP_SCALE = 0.25;
+static const int MAX_REFINED_STEPS = 32;
+
+// Refine steps when inside local volumes (they often small and need better quality)
+float getMarchStepLength(float ray_distance, float2 volumes_range, inout int refined_steps)
 {
-	return clamp(0.1 * ray_distance, 0.1, 125);
+	float step_length = min(0.1 * ray_distance, 125);
+
+	if (ray_distance < volumes_range.x)
+	{
+		// Stop step just before first volume
+		step_length = min(step_length, volumes_range.x - ray_distance);
+	} else if (ray_distance < volumes_range.y && refined_steps < MAX_REFINED_STEPS)
+	{
+		// Make smaller step
+		step_length *= REFINED_STEP_SCALE;
+		refined_steps++;
+	}
+	return max(step_length, MIN_STEP_LENGTH);
 }
 
 struct MarchResult
@@ -278,11 +320,13 @@ MarchResult marchRay(float3 view_dir, float ray_length, float noise)
 	if (sun_light_index != INVALID_LIGHT_INDEX)
 		sun = getLight(sun_light_index);
 	float3 sky_ambient = getSkyAmbientRadiance();
+	float2 volumes_range = getVolumesRange(view_dir);
 
 	float depth_sum = 0.0;
 	float depth_weight = 0.0;
 
 	float ray_distance = 0.0f;
+	int refined_steps = 0;
 
 	const int MAX_STEPS = 128;
 	for (int i = 0; i < MAX_STEPS && ray_distance < ray_length && any(transmittance > MIN_TRANSMITTANCE); i++)
@@ -291,7 +335,7 @@ MarchResult marchRay(float3 view_dir, float ray_length, float noise)
 		MarchSample march_sample;
 		march_sample.view_dir = view_dir;
 		march_sample.step_start = ray_distance;
-		march_sample.step_length = i == MAX_STEPS - 1 ? remaining : min(getMarchStepLength(ray_distance), remaining);
+		march_sample.step_length = i == MAX_STEPS - 1 ? remaining : min(getMarchStepLength(ray_distance, volumes_range, refined_steps), remaining);
 		march_sample.offset = noise;
 		march_sample.distance = ray_distance + noise * march_sample.step_length;
 		march_sample.position = camera_position.xyz + view_dir * march_sample.distance;
